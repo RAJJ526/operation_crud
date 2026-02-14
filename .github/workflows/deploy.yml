@@ -1,0 +1,29 @@
+name: Django Auto Deploy
+
+on:
+  push:
+    branches:
+      - main  # Check karo tumhari branch 'main' hai ya 'master'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Deploy to EC2 via SSH
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd /home/ec2-user/operation_crud
+            git pull origin main
+            source venv/bin/activate
+            pip install -r requirements.txt
+            python3 manage.py migrate
+            python3 manage.py collectstatic --noinput
+            sudo pkill gunicorn || true
+            sudo $(which gunicorn) --workers 3 --timeout 120 --bind 0.0.0.0:80 operation_crud.wsgi &
